@@ -22,6 +22,7 @@ app.use(cors());
 //INCLUIR CONTROLLERS
 import TestConnectionController from"./controllers/TestConnectionController";
 import AuthController from"./controllers/AuthController";
+import UsersController from"./controllers/UsersController";
 import SituationsController from"./controllers/SituationsController";
 import ProductsController from"./controllers/ProductsController";
 import ProductsSituationsController from"./controllers/ProductsSituationsController";
@@ -30,6 +31,7 @@ import ProductsCategoriesController from"./controllers/ProductsCategoriesControl
 //CRIAR ROTA
 app.use("/", TestConnectionController);
 app.use("/", AuthController);
+app.use("/", UsersController);
 app.use("/", SituationsController);
 app.use("/", ProductsController);
 app.use("/", ProductsSituationsController);

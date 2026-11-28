@@ -1,26 +1,32 @@
-import { AppDataSource } from "./data-source"
+
+import { AppDataSource } from "./data-source";
+
 import CreateSituationsSeeds from "./seeds/CreateSituationsSeeds";
 import CreateProductsCategoriesSeeds from "./seeds/CreateProductsCategoriesSeeds";
 import CreateProductsSituationsSeeds from "./seeds/CreateProductsSituationsSeeds";
 import CreateProductsSeeds from "./seeds/CreateProductsSeeds";
+import CreateUsersSeeds from "./seeds/CreateUsersSeed";
 
-
-const runSeeds = async() => {
-    console.log("Conectando ao banco de dados...")
-
-    await AppDataSource.initialize();
-
-    console.log("Banco de dados conectado!")
+const runSeeds = async () => {
 
     try {
-        //cria a instancia das classes de seed
+        console.log("Conectando ao banco de dados...");
+
+        await AppDataSource.initialize();
+
+        console.log("Banco de dados conectado!");
+
+        // Criar as instâncias das classes de seed
         const situationsSeeds = new CreateSituationsSeeds();
+        const usersSeeds = new CreateUsersSeeds();
         const productsCategoriesSeeds = new CreateProductsCategoriesSeeds();
         const productsSituationsSeeds = new CreateProductsSituationsSeeds();
         const productsSeeds = new CreateProductsSeeds();
 
-        //executa as Seeds
+        // Executar os seeds na ordem correta
         await situationsSeeds.run(AppDataSource);
+
+        await usersSeeds.run(AppDataSource);
 
         await productsCategoriesSeeds.run(AppDataSource);
 
@@ -30,16 +36,19 @@ const runSeeds = async() => {
 
         console.log("Todos os seeds foram executados com sucesso!");
 
-    } catch(error) {
+    } catch (error) {
 
         console.error("Erro ao executar os seeds:", error);
+        process.exitCode = 1;
 
     } finally {
 
-        await AppDataSource.destroy();
-        console.log("Conexão com o banco de dados encerrada!");
+        if (AppDataSource.isInitialized) {
+            await AppDataSource.destroy();
+            console.log("Conexão com o banco de dados encerrada!");
+        }
 
     }
-}
+};
 
 runSeeds();

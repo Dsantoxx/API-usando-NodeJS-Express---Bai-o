@@ -1,10 +1,19 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from "typeorm"
+
+import {
+    Entity,
+    PrimaryGeneratedColumn,
+    Column,
+    ManyToOne,
+    JoinColumn
+} from "typeorm";
+
 import { Situation } from "./Situations";
 
 @Entity("users")
 export class User {
+
     @PrimaryGeneratedColumn()
-    id!: number
+    id!: number;
 
     @Column()
     name!: string;
@@ -13,12 +22,19 @@ export class User {
     email!: string;
 
     @ManyToOne(() => Situation, (situation) => situation.users)
-    @JoinColumn({ name: "situation_Id"})
+    @JoinColumn({ name: "situation_Id" })
     situation!: Situation;
 
-    @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP" })
+    @Column({
+        type: "timestamp",
+        default: () => "CURRENT_TIMESTAMP"
+    })
     createAt!: Date;
 
-    @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP", onUpdate: "CURRENT_TIMESTAMP" })
-    updateAt!: Date;
+    @Column({
+        type: "timestamp",
+        default: () => "CURRENT_TIMESTAMP",
+        onUpdate: "CURRENT_TIMESTAMP"
+    })
+    updatedAt!: Date;
 }
