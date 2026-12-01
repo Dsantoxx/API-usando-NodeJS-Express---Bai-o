@@ -8,11 +8,13 @@ import * as yup from 'yup';
 import { Not } from 'typeorm';
 import bcrypt from 'bcryptjs';
 
+import { verifyToken } from "../middlewares/authMiddleware";
+
 // CRIAR A APLICAÇÃO EXPRESS
 const router = express.Router();
 
 // ROTA PARA LISTAR OS USUÁRIOS
-router.get("/users", async (req: Request, res: Response) => {
+router.get("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         const userRepository = AppDataSource.getRepository(User);
 
@@ -37,7 +39,7 @@ router.get("/users", async (req: Request, res: Response) => {
 });
 
 // ROTA PARA VISUALIZAR UM USUÁRIO ESPECÍFICO
-router.get("/users/:id", async (req: Request, res: Response) => {
+router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
 
@@ -75,7 +77,7 @@ router.get("/users/:id", async (req: Request, res: Response) => {
 });
 
 // ROTA PARA CADASTRAR UM NOVO USUÁRIO
-router.post("/users", async (req: Request, res: Response) => {
+router.post("/users", verifyToken, async (req: Request, res: Response) => {
     try {
         // Receber os dados enviados
         const data = req.body;
@@ -147,7 +149,7 @@ router.post("/users", async (req: Request, res: Response) => {
 });
 
 // ROTA PARA ATUALIZAR A SENHA DO USUÁRIO
-router.put("/users-password/:id", async (req: Request, res: Response) => {
+router.put("/users-password/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         // Obter o ID do usuário
         const id = Number(req.params.id);
@@ -225,7 +227,7 @@ router.put("/users-password/:id", async (req: Request, res: Response) => {
 });
 
 // ROTA PARA ATUALIZAR UM USUÁRIO
-router.put("/users/:id", async (req: Request, res: Response) => {
+router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
         const data = req.body;
@@ -337,7 +339,7 @@ router.put("/users/:id", async (req: Request, res: Response) => {
 });
 
 // ROTA PARA APAGAR UM USUÁRIO
-router.delete("/users/:id", async (req: Request, res: Response) => {
+router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
 

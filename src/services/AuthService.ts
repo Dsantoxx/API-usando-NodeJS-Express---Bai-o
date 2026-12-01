@@ -33,7 +33,8 @@ export class AuthService {
         }
 
         // Verificar se a senha informada é válida
-        const isPasswordValid = await user.comparePassword(password);
+        const isPasswordValid = await bcrypt.compare(password, user.password);
+
         if (!isPasswordValid) {
             throw new Error("Usuário ou senha inválidos!");
         }
