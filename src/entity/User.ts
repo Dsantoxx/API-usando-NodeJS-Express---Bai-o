@@ -8,7 +8,7 @@ import {
 } from "typeorm";
 
 import { Situation } from "./Situations";
-import bcrypt from 'bcryptjs';
+import bcrypt from "bcryptjs";
 
 @Entity("users")
 export class User {
@@ -24,6 +24,14 @@ export class User {
 
     @Column()
     password!: string;
+
+    @Column({
+        type: "varchar",
+        length: 255,
+        unique: true,
+        nullable: true
+    })
+    recoverPassword!: string | null;
 
     @ManyToOne(() => Situation, (situation) => situation.users)
     @JoinColumn({ name: "situation_Id" })

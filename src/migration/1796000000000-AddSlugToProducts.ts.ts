@@ -1,7 +1,8 @@
 
 import { MigrationInterface, QueryRunner, TableColumn } from "typeorm";
 
-export class AddSlugToProducts1789000000000 implements MigrationInterface {
+
+export class AddSlugToProducts1796000000000 implements MigrationInterface {
 
     public async up(queryRunner: QueryRunner): Promise<void> {
 
