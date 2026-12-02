@@ -117,7 +117,7 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
         }
 
         // Criptografar a senha antes de salvar
-        data.password = await bcrypt.hash(data.password, 10);
+        //data.password = await bcrypt.hash(data.password, 10);
 
         // Criar novo usuário
         const newUser = userRepository.create(data);

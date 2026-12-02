@@ -4,7 +4,9 @@ import {
     PrimaryGeneratedColumn,
     Column,
     ManyToOne,
-    JoinColumn
+    JoinColumn,
+    BeforeInsert,
+    BeforeUpdate
 } from "typeorm";
 
 import { Situation } from "./Situations";
@@ -49,6 +51,14 @@ export class User {
         onUpdate: "CURRENT_TIMESTAMP"
     })
     updatedAt!: Date;
+
+    @BeforeInsert()
+    @BeforeUpdate()
+    async hashPassword(): Promise<void> {
+        if (this.password) {
+             this.password = await bcrypt.hash(this.password, 10);
+        }
+   }
 
     // Método para comparar a senha informada com a senha armazenada
     async comparePassword(password: string): Promise<boolean> {
