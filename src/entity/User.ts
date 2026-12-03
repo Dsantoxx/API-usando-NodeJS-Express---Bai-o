@@ -55,10 +55,10 @@ export class User {
     @BeforeInsert()
     @BeforeUpdate()
     async hashPassword(): Promise<void> {
-        if (this.password) {
-             this.password = await bcrypt.hash(this.password, 10);
+        if (this.password && !/^\$2[aby]\$\d{2}\$/.test(this.password)) {
+            this.password = await bcrypt.hash(this.password, 10);
         }
-   }
+    }
 
     // Método para comparar a senha informada com a senha armazenada
     async comparePassword(password: string): Promise<boolean> {

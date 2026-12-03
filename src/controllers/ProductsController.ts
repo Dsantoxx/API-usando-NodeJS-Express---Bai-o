@@ -81,8 +81,12 @@ router.get("/products", async (req: Request, res: Response) => {
             ProductRepository,
             page,
             limite,
-            { id: "DESC" }
-        );
+            { id: "DESC" },
+            {
+                productCategory: true,
+                productSituation: true
+            }
+);
 
         res.status(200).json(result);
         return;
