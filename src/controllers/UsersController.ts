@@ -1,17 +1,21 @@
 
-import express, { Request, Response } from 'express';
-import { AppDataSource } from '../data-source';
-import { User } from '../entity/User';
-import { Situation } from '../entity/Situations';
-import { PaginationService } from '../services/paginationService';
-import * as yup from 'yup';
-import { Not } from 'typeorm';
-import bcrypt from 'bcryptjs';
-
+import express, { Request, Response } from "express";
+import { AppDataSource } from "../data-source";
+import { User } from "../entity/User";
+import { Situation } from "../entity/Situations";
+import { PaginationService } from "../services/paginationService";
+import * as yup from "yup";
+import { Not } from "typeorm";
 import { verifyToken } from "../middlewares/authMiddleware";
 
 // CRIAR A APLICAÇÃO EXPRESS
 const router = express.Router();
+
+// REMOVER DADOS SENSÍVEIS DO RETORNO
+const formatUser = (user: User) => {
+    const { password, recoverPassword, ...userData } = user;
+    return userData;
+};
 
 // ROTA PARA LISTAR OS USUÁRIOS
 router.get("/users", verifyToken, async (req: Request, res: Response) => {
@@ -21,18 +25,37 @@ router.get("/users", verifyToken, async (req: Request, res: Response) => {
         const limite = Number(req.query.limite) || 10;
         const page = Number(req.query.page) || 1;
 
+        if (
+            !Number.isInteger(limite) ||
+            limite <= 0 ||
+            !Number.isInteger(page) ||
+            page <= 0
+        ) {
+            res.status(400).json({
+                message: "Página ou limite inválido!"
+            });
+            return;
+        }
+
         const result = await PaginationService.paginate(
-            userRepository, page, limite, { id: "DESC" }
+            userRepository,
+            page,
+            limite,
+            { id: "DESC" },
+            { situation: true }
         );
 
-        res.status(200).json(result);
+        res.status(200).json({
+            ...result,
+            data: result.data.map(formatUser)
+        });
         return;
 
     } catch (error) {
         console.error("Erro ao listar usuários:", error);
 
         res.status(500).json({
-            mensagem: "Erro ao listar usuários"
+            message: "Erro ao listar usuários"
         });
         return;
     }
@@ -52,8 +75,12 @@ router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
 
         const userRepository = AppDataSource.getRepository(User);
 
-        const user = await userRepository.findOneBy({
-            id: id
+        // BUSCAR USUÁRIO COM OS DADOS DA SITUAÇÃO
+        const user = await userRepository.findOne({
+            where: { id: id },
+            relations: {
+                situation: true
+            }
         });
 
         if (!user) {
@@ -63,7 +90,7 @@ router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        res.status(200).json(user);
+        res.status(200).json(formatUser(user));
         return;
 
     } catch (error) {
@@ -79,16 +106,17 @@ router.get("/users/:id", verifyToken, async (req: Request, res: Response) => {
 // ROTA PARA CADASTRAR UM NOVO USUÁRIO
 router.post("/users", verifyToken, async (req: Request, res: Response) => {
     try {
-        // Receber os dados enviados
         const data = req.body;
 
-        // Validar os dados utilizando o Yup
+        // VALIDAR OS DADOS UTILIZANDO O YUP
         const schema = yup.object().shape({
             name: yup.string()
+                .trim()
                 .required("O campo nome é obrigatório")
                 .min(3, "O campo nome deve ter no mínimo 3 caracteres"),
 
             email: yup.string()
+                .trim()
                 .email("E-mail inválido!")
                 .required("O campo e-mail é obrigatório"),
 
@@ -97,16 +125,24 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
                 .min(6, "O campo senha deve ter no mínimo 6 caracteres"),
 
             situation: yup.number()
+                .typeError("A situação deve ser um número")
+                .integer("A situação deve ser um número inteiro")
+                .positive("A situação deve ser maior que zero")
                 .required("O campo situação é obrigatório")
         });
 
-        await schema.validate(data, { abortEarly: false });
+        const validatedData = await schema.validate(data, {
+            abortEarly: false
+        });
 
         const userRepository = AppDataSource.getRepository(User);
+        const situationRepository = AppDataSource.getRepository(Situation);
 
-        // Verificar se já existe usuário com o mesmo e-mail
+        // VERIFICAR SE O E-MAIL JÁ EXISTE
         const existingUser = await userRepository.findOne({
-            where: { email: data.email }
+            where: {
+                email: validatedData.email
+            }
         });
 
         if (existingUser) {
@@ -116,18 +152,33 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        // Criptografar a senha antes de salvar
-        //data.password = await bcrypt.hash(data.password, 10);
+        // VERIFICAR SE A SITUAÇÃO EXISTE
+        const situation = await situationRepository.findOneBy({
+            id: validatedData.situation
+        });
 
-        // Criar novo usuário
-        const newUser = userRepository.create(data);
+        if (!situation) {
+            res.status(404).json({
+                message: "Situação não encontrada!"
+            });
+            return;
+        }
 
-        // Salvar no banco de dados
-        await userRepository.save(newUser);
+        // CRIAR O NOVO USUÁRIO
+        const newUser = userRepository.create({
+            name: validatedData.name,
+            email: validatedData.email,
+            password: validatedData.password,
+            situation: situation
+        });
+
+        // SALVAR NO BANCO DE DADOS
+        // O @BeforeInsert DA ENTIDADE CRIPTOGRAFA A SENHA
+        const savedUser = await userRepository.save(newUser);
 
         res.status(201).json({
             message: "Usuário cadastrado com sucesso!",
-            situation: newUser
+            user: formatUser(savedUser)
         });
         return;
 
@@ -151,13 +202,9 @@ router.post("/users", verifyToken, async (req: Request, res: Response) => {
 // ROTA PARA ATUALIZAR A SENHA DO USUÁRIO
 router.put("/users-password/:id", verifyToken, async (req: Request, res: Response) => {
     try {
-        // Obter o ID do usuário
         const id = Number(req.params.id);
-
-        // Receber os dados enviados
         const data = req.body;
 
-        // Validar o ID
         if (!Number.isInteger(id) || id <= 0) {
             res.status(400).json({
                 message: "ID do usuário inválido!"
@@ -165,7 +212,6 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             return;
         }
 
-        // Validar a senha utilizando o Yup
         const schema = yup.object().shape({
             password: yup.string()
                 .required("O campo senha é obrigatório")
@@ -176,15 +222,13 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             abortEarly: false
         });
 
-        // Obter o repositório da entidade User
         const userRepository = AppDataSource.getRepository(User);
 
-        // Buscar o usuário pelo ID
+        // BUSCAR USUÁRIO PELO ID
         const user = await userRepository.findOneBy({
             id: id
         });
 
-        // Verificar se o usuário foi encontrado
         if (!user) {
             res.status(404).json({
                 message: "Usuário não encontrado!"
@@ -192,18 +236,13 @@ router.put("/users-password/:id", verifyToken, async (req: Request, res: Respons
             return;
         }
 
-        // Criptografar a nova senha
-        const password = await bcrypt.hash(
-            validatedData.password, 10
-        );
+        // ATRIBUIR A NOVA SENHA
+        // O @BeforeUpdate DA ENTIDADE DEVE CRIPTOGRAFÁ-LA
+        user.password = validatedData.password;
 
-        // Atualizar a senha
-        user.password = password;
-
-        // Salvar as alterações no banco de dados
+        // SALVAR AS ALTERAÇÕES
         await userRepository.save(user);
 
-        // Retornar resposta de sucesso
         res.status(200).json({
             message: "Senha do usuário atualizada com sucesso!"
         });
@@ -239,7 +278,6 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        // Validar os dados utilizando o Yup
         const schema = yup.object().shape({
             name: yup.string()
                 .trim()
@@ -264,9 +302,12 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
 
         const userRepository = AppDataSource.getRepository(User);
 
-        // Buscar o usuário pelo ID
-        const user = await userRepository.findOneBy({
-            id: id
+        // BUSCAR O USUÁRIO PELO ID
+        const user = await userRepository.findOne({
+            where: { id: id },
+            relations: {
+                situation: true
+            }
         });
 
         if (!user) {
@@ -276,7 +317,7 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        // Verificar se existe outro usuário com o mesmo e-mail
+        // VERIFICAR SE EXISTE OUTRO USUÁRIO COM O MESMO E-MAIL
         const existingUser = await userRepository.findOne({
             where: {
                 email: validatedData.email,
@@ -291,7 +332,7 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        // Verificar se a situação existe
+        // VERIFICAR SE A SITUAÇÃO EXISTE
         const situationRepository = AppDataSource.getRepository(Situation);
 
         const situation = await situationRepository.findOneBy({
@@ -305,19 +346,19 @@ router.put("/users/:id", verifyToken, async (req: Request, res: Response) => {
             return;
         }
 
-        // Atualizar os dados do usuário
+        // ATUALIZAR OS DADOS DO USUÁRIO
         userRepository.merge(user, {
             name: validatedData.name,
             email: validatedData.email,
             situation: situation
         });
 
-        // Salvar as alterações
+        // SALVAR AS ALTERAÇÕES
         const updatedUser = await userRepository.save(user);
 
         res.status(200).json({
             message: "Usuário atualizado com sucesso!",
-            user: updatedUser
+            user: formatUser(updatedUser)
         });
         return;
 
@@ -352,6 +393,7 @@ router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => 
 
         const userRepository = AppDataSource.getRepository(User);
 
+        // BUSCAR O USUÁRIO
         const user = await userRepository.findOneBy({
             id: id
         });
@@ -363,7 +405,7 @@ router.delete("/users/:id", verifyToken, async (req: Request, res: Response) => 
             return;
         }
 
-        // Remover o usuário do banco de dados
+        // REMOVER O USUÁRIO DO BANCO DE DADOS
         await userRepository.remove(user);
 
         res.status(200).json({
